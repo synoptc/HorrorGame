@@ -1,0 +1,15 @@
+[package]
+name = "karbo/itsrightbehindyou"
+version = "0.1.0"
+registry = "https://github.com/UpliftGames/wally-index"
+realm = "shared"
+
+[dependencies]
+Red = "red-blox/red@2.3.0"
+Fusion = "elttob/fusion@0.3.0"
+GoodSignal = "stravant/goodsignal@0.3.0"
+Guard = "red-blox/guard@1.0.1"
+Cryptography = "daily3014/cryptography@3.0.1"
+
+[server-dependencies]
+ProfileStore = "lm-loleris/profilestore@1.0.3"

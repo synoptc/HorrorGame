@@ -1,0 +1,10 @@
+# Installed by `wally install`
+Packages/
+ServerPackages/
+# Place files and Rojo's tooling output
+*.rbxl
+*.rbxlx
+*.rbxl.lock
+*.rbxlx.lock
+sourcemap.json
+.DS_Store
