@@ -23,6 +23,7 @@ rojo serve default.project.json
 | `src/server` | `ServerScriptService.Server` | `Master/Boot.server.luau` starts everything in order. |
 | `src/server/ServerModules/EndlessCorridor.luau` | | Builds the corridor ahead of the players and clears it behind them. It places the doors and the puzzle rooms, handles late joiners and respawns. |
 | `src/server/ServerModules/PuzzleRooms/` | | The room framework (`init.luau`) and one module per room. |
+| `src/server/ServerModules/Blackout.luau` | | Puts the lights out in a dark stretch of corridor or a dark room, before it goes into the world. |
 | `src/server/ServerModules/Creature/` | | The creature's mind (`init.luau`: hunting, doors, break-ins, catching) and its body (`Body.luau`: crawling over floors, walls and ceilings, leaping). |
 | `src/server/ServerModules/RunLoop.luau` | | Being caught, the run ending once everyone is caught, and Play Again. |
 | `src/client` | `StarterPlayerScripts.Client` | `ClientStartup.client.luau` starts everything, then tells the server it's ready. |
@@ -37,13 +38,16 @@ rojo serve default.project.json
 
 **Puzzle rooms.** The framework places a room, fits its doors and hands its module a `room` object with helpers: prompts, timers, the shared clock, randomness, progress and solving. A room module only describes what makes that room different. Its state lives in locals inside `Setup`, so when the room is cleared away, everything goes with it. Each room has a matching client module in `client/Run/RoomEffects/`. Rooms that judge reaction time (Whack Panel, Stop the Light) allow for the player's ping (`room:Lag`), so a laggy player isn't punished for a hit that was on time on their screen.
 
-**The rooms.** Five of them, dealt from a bag so each comes up once before any repeats. Each time a room comes up, it rolls new numbers:
+**The rooms.** Six of them, dealt from a bag so each comes up once before any repeats. Each time a room comes up, it rolls new numbers:
 
 1. **Spring Levers.** Six levers that spring back up on their own timers. Get them all down at once.
 2. **Stop the Light.** A light races round a ring of lamps. Stop it on the green one, again and again as it speeds up.
 3. **Conveyor Grab.** Grab the glowing boxes off a belt and carry them to a chute.
-4. **Crumble Path.** A safe path across a pit lights up for a moment. Remember it and cross.
+4. **Crumble Path.** A safe path across a pit lights up for a moment. Remember it and cross, while every tile heaves up and down on its own, sometimes out of reach.
 5. **Whack Panel.** Nine buttons. Hit the lit one before it goes dark.
+6. **Color Call.** Four coloured pads swap colours round the room, faster, then slower, then stop. A lamp calls one of the colours, and everyone has 2.5 seconds to get onto the pad that has it now, five rounds in a row. The server sends each spin once as a schedule on the shared clock, so every screen spins in step.
+
+**Lights out.** Any room after the first can come up pitch dark (30%), and so can any whole stretch of corridor after the first (25%). Nothing announces it. A room keeps its lighting in its `Art` and the puzzle's own lights in its `Logic`, so `Blackout` switches off only `Art`: the puzzle still lights itself, and your flashlight shows the rest.
 
 **The creature.** It's one model, animated entirely by code: no animation clips. The server's `Body` keeps it on real geometry with raycasts, so it can crawl over walls and the ceiling and leap. The client (`client/Run/Creature.luau`) builds its gait, leg IK and tentacles on top of that. It's never faster than a sprinting player in a corridor, so a player running flat out can hold their distance, and a player who slows down gets caught. It bangs on a room's door while the team solves the room, and breaking in is game over for everyone who was inside.
 

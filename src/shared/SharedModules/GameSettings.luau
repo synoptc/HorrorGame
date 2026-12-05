@@ -39,6 +39,13 @@ GameSettings.EndlessCorridor = {
 		GlassColor = Color3.fromRGB(94, 96, 101), -- The broken strip (in c light), no longer Neon.
 		PanelColor = Color3.fromRGB(25, 25, 28), -- Tints the broken light's panels dark.
 	},
+	-- Some whole stretches of corridor are pitch dark: every light in them is out (ServerModules/Blackout), and only
+	-- a flashlight shows the way. The first stretch never is, so a new player starts in the light.
+	Blackout = {
+		Chance = 0.25, -- The share of stretches that are dark. 0 turns it off.
+		From = 2, -- The first stretch that can be dark. The one after the start room is 1.
+		Unlit = 0.75, -- How much darker an unlit lamp bulb or glowing strip is than its own colour. 1 is black.
+	},
 
 	DoorTag = "CorridorDoor", -- How clients recognise a door.
 	DoorOffset = Vector3.new(0.15, -0.278, 0.13), -- Where a door sits from the middle of a seam, from the builder's layout.
@@ -104,6 +111,12 @@ GameSettings.PuzzleRooms = {
 	Chance = 1,
 	-- A new bag never starts with any of this many rooms that came last, so a room never comes back soon after itself.
 	RecentRooms = 2,
+	-- Some rooms are pitch dark: every light in the room's Art is out. The puzzle's own lights (in its Logic) and the
+	-- doors' lamps still work, so the room can be solved by them and a flashlight.
+	Blackout = {
+		Chance = 0.3, -- The share of rooms that are dark. 0 turns it off.
+		From = 2, -- The first room that can be dark, so the first room always teaches its puzzle in the light.
+	},
 	PromptDistance = 7, -- How close you need to be to use a lever or button, in studs.
 	-- A press reaches the server about half a ping after the player saw what they reacted to, so timed rooms look that
 	-- far back. Never further than this, in seconds, so a laggy player can't reach back too far.
@@ -178,10 +191,12 @@ GameSettings.PuzzleRooms = {
 	-- Crumble Path: a grid of tiles over a pit. The safe path lights up now and then; any other tile drops away.
 	CrumblePath = {
 		Objective = "Cross on the tiles that light up",
-		BreakIn = 45,
-		FirstShow = 1, -- Seconds after the entrance opens before the path first lights up.
-		ShowEvery = 5.5, -- Seconds from one showing to the next.
-		ShowFor = 0.9, -- Seconds the path stays lit each time: a glance, so you have to remember it.
+		-- Less time than the other rooms (owner, 2026-12-04: "less time overall"). Was 45.
+		BreakIn = 30,
+		-- Seconds after someone gets into the room (RoomArriveDistance past the door) before the path first lights up.
+		FirstShow = 0.6,
+		ShowEvery = 4, -- Seconds from one showing to the next. Was 5.5; shorter, since there's less time overall.
+		ShowFor = 0.5, -- Seconds the path stays lit each time: a blink, so you have to remember it. Was 0.9.
 		-- The path is a random walk from the entrance row to the exit row. Each step goes on, or one tile sideways, and
 		-- after a sideways step it goes on at least two rows. So no row has three path tiles side by side, and it never
 		-- staircases into what looks like a diagonal. The first and last rows never go sideways: one tile each. Paths
@@ -209,6 +224,25 @@ GameSettings.PuzzleRooms = {
 		FallDepth = 45, -- How far it drops, in studs.
 		RiseFrom = 14, -- A returning tile rises from this far down, in studs...
 		RiseTime = 0.6, -- ...over this many seconds.
+		-- Every tile heaves up and down on its own from the moment the entrance opens (owner, 2026-12-04: "pure chaos, to
+		-- make it hard"). Each move goes to a random height in MotionRange, smooth or sharp, sometimes with a pause.
+		-- Studs above where the builder put the tile. A jump rises 3.6 studs, and at this pace one only reaches the next
+		-- tile if it's no more than about 2.5 above yours. So, often, the next tile is out of reach and you have to wait
+		-- for it to come down, or for yours to come up: luck (owner, 2026-12-04: "a lot more ... sometimes u cant jump
+		-- and need to wait"). Was -2.2 to 1.4.
+		MotionRange = NumberRange.new(-4, 3.5),
+		MinStep = 1.2, -- A move goes at least this far, in studs, so it never just twitches.
+		-- Studs a second a tile can rise at its fastest. Faster, and it moves more than a stride's height in a frame and
+		-- can push up through a player's feet (1.5 studs a frame at 30 frames a second).
+		MaxRiseSpeed = 45,
+		SmoothTime = NumberRange.new(0.9, 2.4), -- Seconds for a smooth move (a heave)...
+		SharpTime = NumberRange.new(0.12, 0.35), -- ...and a sharp one (a jolt, a snap, an overshoot).
+		HoldChance = 0.25, -- The share of moves that are a pause instead,
+		HoldTime = NumberRange.new(0.15, 1.1), -- this many seconds long.
+		SharpShare = NumberRange.new(0.15, 0.7), -- Each tile's own share of sharp moves: some mostly glide, some jolt.
+		TimeScale = NumberRange.new(0.7, 1.4), -- Each tile's own speed: all its times are multiplied by this.
+		MotionLoop = 45, -- Seconds of moves made for each tile before they start over. The break-in comes well before.
+		SettleTime = 1.2, -- Once solved, seconds for every tile to ease back to where it started.
 	},
 
 	-- Whack Panel: one of nine buttons lights up at a time. Hit it before it goes dark. A miss takes one off.
@@ -237,6 +271,51 @@ GameSettings.PuzzleRooms = {
 		LensHit = Color3.fromRGB(110, 255, 130),
 		LensMiss = Color3.fromRGB(255, 60, 50),
 		CounterText = Color3.fromRGB(255, 215, 150),
+	},
+
+	-- Color Call: the four pads' colours spin and stop, then the big lamp over the exit turns one of them. Everyone has
+	-- to get onto that pad in time.
+	ColorCall = {
+		Objective = "Everyone on the colour the lamp shows",
+		-- Every round spins before its colour, so five in a row take about 26 s at best. 55 leaves room for a few
+		-- misses early in a run, and still time for a clean run once the break-in has shortened (to 60%, 33 s).
+		BreakIn = 55,
+		RoundsNeeded = 5, -- Rounds won in a row to open the exit. A lost round sets it back to 0.
+		-- Seconds to get onto the pad once the lamp shows its colour (owner, 2026-12-05: "a few seconds"; the spec had
+		-- 2, when you could wait by the right pad). Every pad is about 9 studs from the middle of the room.
+		RoundTime = 2.5,
+		-- Seconds after someone gets into the room (RoomArriveDistance past the door) before the first spin.
+		StartDelay = 1,
+		Grace = 0.15, -- The server looks this long after time's up, since positions reach it a little late.
+		EdgeSlack = 0.5, -- Standing this far past a pad's edge, in studs, still counts.
+		StandMax = 6, -- Your root part this far above the pad, in studs, still counts: a hop on the spot isn't a miss.
+		-- Before every colour the pads' colours spin round the room and stop somewhere new (owner, 2026-12-05: "rotate
+		-- colours rapidly before the chosen one is selected"), so nobody can wait on the right pad. Each step moves
+		-- every colour one pad round, or swaps two pads (SwapChance). The gaps between steps grow from Fast to Slow
+		-- seconds, like a wheel slowing down: 1.6 to 2 s in all.
+		Spin = {
+			Steps = NumberRange.new(10, 13),
+			Fast = 0.08, -- Seconds between the first steps. Much faster and the pads strobe.
+			Slow = 0.3, -- Seconds between the last.
+			SwapChance = 0.3,
+		},
+		-- The colours the lamp shows, matched to the builder's pads. Bright, since the lamp is neon in a dark room.
+		Colors = {
+			Red = Color3.fromRGB(255, 60, 50),
+			Blue = Color3.fromRGB(60, 120, 255),
+			Green = Color3.fromRGB(60, 235, 80),
+			Yellow = Color3.fromRGB(255, 205, 40),
+		},
+		-- Seconds the lamp rests, white, after a round and before the next spin, so everyone sees the round is over
+		-- (owner, 2026-12-04: "have a default colour for the lamp ... so u know when to get off"). It stays white
+		-- through the spin too. The spec had none.
+		RestTime = 0.8,
+		-- Nothing but the called colour uses a pad's colour, so a red flash can't be mistaken for "go to red" (owner).
+		LampRest = Color3.fromRGB(235, 230, 220), -- The big lamp when no colour is called: before, between, after.
+		RestGlow = 0.5, -- Its light's brightness then, against 1.6 for a colour.
+		RoundOff = Color3.fromRGB(45, 45, 45), -- A small lamp not yet won. Neon, so off has to be near black.
+		RoundOn = Color3.fromRGB(255, 244, 220), -- Warm white, not green, which is a pad colour.
+		FlashTime = 0.45, -- Seconds a won pad flashes, and a lost round's small lamps blink before going dark.
 	},
 }
 

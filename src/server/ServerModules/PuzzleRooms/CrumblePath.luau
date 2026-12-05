@@ -3,17 +3,23 @@
 	Job: Puzzle room 4. A grid of tiles over a deep pit, with solid floor at each end. One safe path of tiles winds from
 	the entrance side to the exit side, different every time: a random walk that goes on, or one tile sideways and then
 	on at least two rows, so every jump is straight to the next tile and none reads as a diagonal. The first and last
-	rows have one path tile each. Every ShowEvery seconds it lights up for ShowFor seconds. A tile that isn't
+	rows have one path tile each. From FirstShow seconds after someone gets into the room (room:OnArrive), every
+	ShowEvery seconds it lights up for ShowFor seconds. A tile that isn't
 	on the path shakes for CrumbleDelay seconds when someone stands on it, then drops into the pit, and comes back
 	ReturnTime seconds later. Anyone who falls is put back at the entrance. Inside the room, until it's solved, nobody
 	can sprint and everyone walks at Pace (the RoomPace attribute on their character, which client/Run/FirstPerson
 	reads): slow enough that a jump only just clears the gap to the next tile, never a diagonal or a whole tile, and a
 	wrong tile drops before you can run off it. The exit's lamps show the furthest row
 	anyone has reached on the path. Reaching the far side opens the exit.
-	The server picks the path and sets each tile's Path attribute, the grid's ShowStart (when the path first lights, on
-	the shared clock) and Solved, and a crumbling tile's FallAt (when it drops). Every client lights the path, shakes and
-	drops tiles itself (client/Run/RoomEffects/CrumblePath). The server only switches a dropped tile's collisions off
-	and on, and checks where everyone is ten times a second.
+	From the moment the entrance opens, every tile heaves up and down on its own (owner, 2026-12-04: "pure chaos"):
+	glides, jolts, overshoots and pauses to random heights in MotionRange, each tile with its own share of sharp moves
+	and its own speed, so you time your jumps as well as remember the path. Once solved, they all settle back.
+	The server picks the path and every tile's moves, and sets each tile's Path and Motion attributes, the grid's
+	MotionStart and ShowStart (when the tiles start moving and the path first lights, on the shared clock), SettleAt
+	and Solved, and a crumbling tile's FallAt (when it drops). Every client moves the tiles, lights the path, shakes and
+	drops tiles itself (client/Run/RoomEffects/CrumblePath), working heights out with shared/SharedModules/TileMotion.
+	The server only switches a dropped tile's collisions off and on, and checks where everyone is ten times a second,
+	against each tile's height at the moment that player was there.
 	The model is ServerStorage.Rooms.CrumblePath: Logic.Tiles (25 tiles, each with Row and Column attributes, row 1 by the
 	entrance, column 1 on the left as you walk in), Logic.StartSpot (where a fallen player is put back), Logic.Finish
 	(the exit side's floor: standing in it solves the room) and Logic.Pit (anyone inside it has fallen).
@@ -21,6 +27,9 @@
 ]=]
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local TileMotion = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SharedModules"):WaitForChild("TileMotion"))
 
 local CrumblePath = {}
 
@@ -32,6 +41,7 @@ type Tile = {
 	Row: number,
 	OnPath: boolean,
 	Falling: boolean,
+	Motion: TileMotion.Track?, -- How it heaves up and down.
 }
 
 local function key(row: number, column: number): string
@@ -106,6 +116,44 @@ local function drawPath(room: any, rows: number, columns: number): { [string]: b
 	return path
 end
 
+-- One tile's moves, for MotionLoop seconds, ending back where it started so the loop is seamless. Each tile has its
+-- own temper: a share of sharp moves (some mostly glide, some mostly jolt) and its own speed.
+local function makeMoves(room: any): { TileMotion.Move }
+	local S = room.Settings
+	local sharpShare = room:Between(S.SharpShare)
+	local timeScale = room:Between(S.TimeScale)
+	local moves: { TileMotion.Move } = {}
+	local at, height = 0, 0
+	while at < S.MotionLoop do
+		local move: TileMotion.Move
+		if room:Float() < S.HoldChance then
+			move = { Time = room:Between(S.HoldTime) * timeScale, To = height, Style = 1 }
+		else
+			local target = room:Between(S.MotionRange)
+			for _ = 1, 8 do
+				if math.abs(target - height) >= S.MinStep then
+					break
+				end
+				target = room:Between(S.MotionRange)
+			end
+			local sharp = room:Float() < sharpShare
+			local style = room:Pick(if sharp then TileMotion.Sharp else TileMotion.Smooth)
+			local time = room:Between(if sharp then S.SharpTime else S.SmoothTime) * timeScale
+			-- Going up, never faster than MaxRiseSpeed at its steepest, or a jolt could shoot the tile up through
+			-- someone's feet in one frame. Dropping away can be as sudden as it likes.
+			if target > height then
+				time = math.max(time, TileMotion.PeakSlope[style] * (target - height) / S.MaxRiseSpeed)
+			end
+			move = { Time = time, To = target, Style = style }
+		end
+		table.insert(moves, move)
+		at += move.Time
+		height = move.To
+	end
+	table.insert(moves, { Time = room:Between(S.SmoothTime), To = 0, Style = 1 })
+	return moves
+end
+
 -- Whether a point is inside a part's box.
 local function inside(part: BasePart, point: Vector3): boolean
 	local offset = part.CFrame:PointToObjectSpace(point)
@@ -138,7 +186,9 @@ function CrumblePath.Setup(room: any)
 			end
 		end
 		local onPath = path[key(model:GetAttribute("Row"), model:GetAttribute("Column"))] == true
+		local motion = TileMotion.Encode(makeMoves(room))
 		model:SetAttribute("Path", onPath)
+		model:SetAttribute("Motion", motion)
 		model:AddTag("CrumbleTile")
 		table.insert(tiles, {
 			Model = model,
@@ -148,6 +198,8 @@ function CrumblePath.Setup(room: any)
 			Row = model:GetAttribute("Row"),
 			OnPath = onPath,
 			Falling = false,
+			-- Read back from the string, so it's exactly what every client has.
+			Motion = TileMotion.Decode(motion),
 		})
 	end
 	grid:AddTag("CrumbleGrid")
@@ -171,12 +223,19 @@ function CrumblePath.Setup(room: any)
 		end)
 	end
 
-	-- The tile someone is standing on, if any. Not while they're high in a jump.
-	local function tileUnder(position: Vector3): Tile?
+	-- How high a tile is, in studs above where the builder put it, at this moment on the shared clock.
+	local function height(tile: Tile, at: number): number
+		return TileMotion.Height(tile.Motion, grid:GetAttribute("MotionStart"), grid:GetAttribute("SettleAt"), S.SettleTime, at)
+	end
+
+	-- The tile someone is standing on, if any. Not while they're high in a jump. at is when they were there, so a
+	-- tile's height then is what counts.
+	local function tileUnder(position: Vector3, at: number): Tile?
 		for _, tile in tiles do
 			local offset = tile.Top:PointToObjectSpace(position)
+			local above = offset.Y - height(tile, at)
 			local reach = tile.Half + S.EdgeSlack
-			if math.abs(offset.X) <= reach and math.abs(offset.Z) <= reach and offset.Y >= S.StandMin and offset.Y <= S.StandMax then
+			if math.abs(offset.X) <= reach and math.abs(offset.Z) <= reach and above >= S.StandMin and above <= S.StandMax then
 				return tile
 			end
 		end
@@ -208,6 +267,12 @@ function CrumblePath.Setup(room: any)
 
 	room:OnEnter(function()
 		entered = true
+		-- The tiles start heaving as the door opens, so you see the chaos from the doorway.
+		grid:SetAttribute("MotionStart", room:Now())
+	end)
+	-- The path first shows once someone's inside looking at it. Timed from the door opening, the first showing came
+	-- while everyone was still in the corridor, and inside nothing lit for the whole wait to the next one.
+	room:OnArrive(function()
 		grid:SetAttribute("ShowStart", room:Now() + S.FirstShow)
 	end)
 
@@ -234,11 +299,12 @@ function CrumblePath.Setup(room: any)
 				end
 			elseif inside(finish, position) then
 				if not room.Solved then
+					grid:SetAttribute("SettleAt", room:Now())
 					grid:SetAttribute("Solved", true)
 					room:Solve()
 				end
 			else
-				local tile = tileUnder(position)
+				local tile = tileUnder(position, now - room:Lag(player))
 				if tile and not tile.OnPath and not tile.Falling then
 					crumble(tile)
 				elseif tile and tile.OnPath and tile.Row > furthestRow and not room.Solved then

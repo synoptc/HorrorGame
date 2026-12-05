@@ -7,6 +7,9 @@
 
 	A room model has Logic.Entrance and Logic.Exit (invisible parts in the middle of each doorway, at the outer face of
 	the wall, 7.31 studs above the floor, looking the way you walk), Art, and the rest of Logic for its script.
+	Some rooms are dark (GameSettings.PuzzleRooms.Blackout): every light in their Art goes out (ServerModules/Blackout)
+	and the model gets a Blackout attribute. So a light the puzzle needs, like a lamp that shows the answer, belongs
+	in Logic, where it keeps working.
 	Doors: every room uses the one shared garage door, ServerStorage.Corridor.RoomDoor, placed on its
 	Logic.EntranceDoorSpot and Logic.ExitDoorSpot. A room with a door of its own keeps it as an EntranceDoor or ExitDoor
 	model instead. Each client moves the doors (client/Run/CorridorDoors). The lamps over a door show its state, and the
@@ -36,6 +39,8 @@ local ServerStorage = game:GetService("ServerStorage")
 local SharedModules = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SharedModules")
 local GameSettings = require(SharedModules.GameSettings)
 local QuickFunctions = require(SharedModules.QuickFunctions)
+
+local Blackout = require(script.Parent.Blackout)
 
 local SETTINGS = GameSettings.PuzzleRooms
 local DOOR_TAG = GameSettings.EndlessCorridor.DoorTag
@@ -438,6 +443,11 @@ function PuzzleRooms.Place(where: CFrame, parent: Instance, number: number): any
 	local ok, problem = pcall(template.Script.Setup, room)
 	if not ok then
 		warn(`[PuzzleRooms] {model.Name} failed to set up: {problem}`)
+	end
+	local art = model:FindFirstChild("Art")
+	if art and number >= SETTINGS.Blackout.From and QuickFunctions.Chance(SETTINGS.Blackout.Chance) then
+		Blackout.Darken(art)
+		model:SetAttribute("Blackout", true)
 	end
 	model.Parent = parent
 	return room

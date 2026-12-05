@@ -8,6 +8,8 @@
 	until the room is solved. A moment after that (GameSettings.Creature.ReopenDelay) the room's entrance, if it's
 	shut, opens again too: the creature is right behind it (RoomSolved tells it so), unless it's already inside. And
 	the room's exit doesn't shut until the creature has come through it (HoldOpen), so the chase carries straight on.
+	Some ceiling lights are broken, and now and then a whole stretch is pitch dark (Blackout): every piece in it has a
+	Blackout attribute.
 	This only sets each door's State. Every client moves its own doors (client/Run/CorridorDoors), so they move smoothly.
 	Caught players (their Caught attribute) are left alone: they don't respawn until the next run.
 	Public: EndlessCorridor.Start(), EndlessCorridor.Reset() starts a new run from the start room,
@@ -30,6 +32,7 @@ local GoodSignal = require(ReplicatedStorage:WaitForChild("Packages"):WaitForChi
 
 local WorldSetup = require(script.Parent.WorldSetup)
 local PuzzleRooms = require(script.Parent.PuzzleRooms)
+local Blackout = require(script.Parent.Blackout)
 
 local SETTINGS = GameSettings.EndlessCorridor
 local ROOMS = GameSettings.PuzzleRooms
@@ -97,6 +100,7 @@ local shut = 0 -- Doors shut so far.
 local cleared = 0 -- Sections cleared away so far.
 local hasRooms = false -- ServerStorage.Rooms has rooms the corridor can use.
 local roomsBuilt = 0
+local stretches = 0 -- Stretches of corridor built so far. The one after the start room is 1.
 local activeRoom: any = nil -- The room the team's in: its entrance is open and its exit isn't yet. Its objective shows.
 local activeEntrance: any = nil -- That room's entrance door, until someone has got into the room.
 
@@ -133,14 +137,7 @@ local function breakLights(model: Model)
 			total += 1
 			if QuickFunctions.RandomFloat() < LIGHTS.Chance then
 				broken += 1
-				for _, item in fitting:GetDescendants() do
-					if item:IsA("BasePart") and item.Material == Enum.Material.Neon then
-						item.Material = Enum.Material.Glass
-						item.Color = LIGHTS.GlassColor
-					elseif item:IsA("Decal") then
-						item.Color3 = LIGHTS.PanelColor
-					end
-				end
+				Blackout.BreakFitting(fitting)
 			end
 		end
 	end
@@ -157,6 +154,12 @@ local function breakLights(model: Model)
 			end
 		end
 	end
+end
+
+-- A piece in a dark stretch: every light in it is out, not just some.
+local function darken(model: Model)
+	Blackout.Darken(model)
+	model:SetAttribute("Blackout", true)
 end
 
 local function addDoor(): any
@@ -282,6 +285,8 @@ local function addSection()
 	local myGeneration = generation
 	local door = doors[built]
 	local count = QuickFunctions.RandomInt(SETTINGS.MinPieces, SETTINGS.MaxPieces)
+	stretches += 1
+	local dark = stretches >= SETTINGS.Blackout.From and QuickFunctions.Chance(SETTINGS.Blackout.Chance)
 	for index = 1, count do
 		local atDoor = index == count
 		-- Once this way round is long enough, each new piece may end it. A FlipEndChance of turns are bookended: this
@@ -339,7 +344,8 @@ local function addSection()
 		end
 		sinceLamp = if piece.Lamp then 0 else sinceLamp + 1
 		local turn = if flipped then CFrame.Angles(0, math.pi, 0) else CFrame.identity
-		table.insert(door.Pieces, place(piece.Model, seam * CFrame.new(0, 0, -piece.Length / 2) * turn, breakLights))
+		local prepare = if dark then darken else breakLights
+		table.insert(door.Pieces, place(piece.Model, seam * CFrame.new(0, 0, -piece.Length / 2) * turn, prepare))
 		seam *= CFrame.new(0, 0, -piece.Length)
 		task.wait()
 		if generation ~= myGeneration then
@@ -695,7 +701,7 @@ function EndlessCorridor.Reset()
 	flipped, flipRun, turnNext = false, 0, false
 	seam = startSeam
 	doors = {}
-	built, opened, furthest, shut, cleared, roomsBuilt, roomsCleared = 0, 0, 0, 0, 0, 0, 0
+	built, opened, furthest, shut, cleared, roomsBuilt, roomsCleared, stretches = 0, 0, 0, 0, 0, 0, 0, 0
 	activeRoom = nil
 	activeEntrance = nil
 	for player in waitingToJoin do

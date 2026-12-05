@@ -9,7 +9,7 @@
 local PuzzleRoomEffects = {}
 
 -- One module per room in RoomEffects, named like the room's server script.
-local ROOMS = { "SpringLevers", "StopTheLight", "ConveyorGrab", "CrumblePath", "WhackPanel" }
+local ROOMS = { "SpringLevers", "StopTheLight", "ConveyorGrab", "CrumblePath", "WhackPanel", "ColorCall" }
 
 function PuzzleRoomEffects.Init()
 	local folder = script.Parent:WaitForChild("RoomEffects")
