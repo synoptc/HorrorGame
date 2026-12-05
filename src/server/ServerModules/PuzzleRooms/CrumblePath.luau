@@ -12,7 +12,8 @@
 	wrong tile drops before you can run off it. The exit's lamps show the furthest row
 	anyone has reached on the path. Reaching the far side opens the exit.
 	From the moment the entrance opens, every tile heaves up and down on its own (owner, 2026-12-04: "pure chaos"):
-	glides, jolts, overshoots and pauses to random heights in MotionRange, each tile with its own share of sharp moves
+	glides, jolts, overshoots and pauses to random heights in MotionRange (the first and last rows no higher than
+	EdgeRowTop, under the roof truss), each tile with its own share of sharp moves
 	and its own speed, so you time your jumps as well as remember the path. Once solved, they all settle back.
 	The server picks the path and every tile's moves, and sets each tile's Path and Motion attributes, the grid's
 	MotionStart and ShowStart (when the tiles start moving and the path first lights, on the shared clock), SettleAt
@@ -117,9 +118,11 @@ local function drawPath(room: any, rows: number, columns: number): { [string]: b
 end
 
 -- One tile's moves, for MotionLoop seconds, ending back where it started so the loop is seamless. Each tile has its
--- own temper: a share of sharp moves (some mostly glide, some mostly jolt) and its own speed.
-local function makeMoves(room: any): { TileMotion.Move }
+-- own temper: a share of sharp moves (some mostly glide, some mostly jolt) and its own speed. top: the highest it may
+-- go, lower than MotionRange's for a tile under the roof truss.
+local function makeMoves(room: any, top: number): { TileMotion.Move }
 	local S = room.Settings
+	local range = NumberRange.new(S.MotionRange.Min, math.min(top, S.MotionRange.Max))
 	local sharpShare = room:Between(S.SharpShare)
 	local timeScale = room:Between(S.TimeScale)
 	local moves: { TileMotion.Move } = {}
@@ -129,12 +132,12 @@ local function makeMoves(room: any): { TileMotion.Move }
 		if room:Float() < S.HoldChance then
 			move = { Time = room:Between(S.HoldTime) * timeScale, To = height, Style = 1 }
 		else
-			local target = room:Between(S.MotionRange)
+			local target = room:Between(range)
 			for _ = 1, 8 do
 				if math.abs(target - height) >= S.MinStep then
 					break
 				end
-				target = room:Between(S.MotionRange)
+				target = room:Between(range)
 			end
 			local sharp = room:Float() < sharpShare
 			local style = room:Pick(if sharp then TileMotion.Sharp else TileMotion.Smooth)
@@ -186,7 +189,9 @@ function CrumblePath.Setup(room: any)
 			end
 		end
 		local onPath = path[key(model:GetAttribute("Row"), model:GetAttribute("Column"))] == true
-		local motion = TileMotion.Encode(makeMoves(room))
+		local row = model:GetAttribute("Row")
+		local top = if row == 1 or row == rows then S.EdgeRowTop else S.MotionRange.Max
+		local motion = TileMotion.Encode(makeMoves(room, top))
 		model:SetAttribute("Path", onPath)
 		model:SetAttribute("Motion", motion)
 		model:AddTag("CrumbleTile")

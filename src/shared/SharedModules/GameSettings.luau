@@ -229,8 +229,13 @@ GameSettings.PuzzleRooms = {
 		-- Studs above where the builder put the tile. A jump rises 3.6 studs, and at this pace one only reaches the next
 		-- tile if it's no more than about 2.5 above yours. So, often, the next tile is out of reach and you have to wait
 		-- for it to come down, or for yours to come up: luck (owner, 2026-12-04: "a lot more ... sometimes u cant jump
-		-- and need to wait"). Was -2.2 to 1.4.
-		MotionRange = NumberRange.new(-4, 3.5),
+		-- and need to wait"). Was -2.2 to 1.4, then -4 to 3.5; the top raised 6.5 for more variety (owner, 2026-12-05:
+		-- "go up higher, like + another 5-7"). A middle-row tile has 17.4 studs or more over it, so at 10, plus a big
+		-- move's overshoot (about a tenth of the move) and a player's 5.2-stud height, nobody's head reaches the roof.
+		MotionRange = NumberRange.new(-4, 10),
+		-- The first and last rows sit under a roof truss only 14.6 studs above them, so their tiles go no higher than
+		-- this. Never above 7, or a player on one would be pushed into the truss.
+		EdgeRowTop = 6,
 		MinStep = 1.2, -- A move goes at least this far, in studs, so it never just twitches.
 		-- Studs a second a tile can rise at its fastest. Faster, and it moves more than a stride's height in a frame and
 		-- can push up through a player's feet (1.5 studs a frame at 30 frames a second).
@@ -508,8 +513,10 @@ GameSettings.Flashlight = {
 	Tag = "Flashlight", -- How clients recognise the Tool.
 
 	-- The light. All of it fades in with the switch.
-	Beam = { Range = 38, Angle = 52, Brightness = 1.15 }, -- The bright middle, which casts shadows.
-	Spill = { Range = 20, Angle = 85, Brightness = 0.25 }, -- The soft, wide edge around it.
+	-- Wider and shorter than it was (owner, 2026-12-05: "width a bit bigger and range a lil lower"). Was 38 / 52 and
+	-- 20 / 85.
+	Beam = { Range = 30, Angle = 64, Brightness = 1.15 }, -- The bright middle, which casts shadows.
+	Spill = { Range = 16, Angle = 95, Brightness = 0.25 }, -- The soft, wide edge around it.
 	HandGlow = { Range = 3.5, Brightness = 0.3 }, -- Light bouncing back, so your hand isn't a black shape.
 	Color = Color3.fromRGB(255, 244, 225), -- A warm white.
 	WarmColor = Color3.fromRGB(255, 190, 130), -- It starts at this color and warms up to its own, like a filament.

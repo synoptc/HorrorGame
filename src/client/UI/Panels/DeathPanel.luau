@@ -4,7 +4,7 @@
 	decided by Caught, which tells it through Show and Update.
 	The arrival is one slow sequence: out of black, the title flickers on like a failing bulb, your distance counts up,
 	then the choices arrive. Choices can't be pressed until they've arrived, so a key or tap still going from the jump
-	scare can't choose anything. While it's up, the figure and the film drift very slightly.
+	scare can't choose anything. While it's up, the film drifts very slightly.
 	On a touch screen each choice is at least TOUCH_ROW tall, and on a phone the title moves down just clear of Roblox's
 	top bar.
 	Public: DeathPanel.new(root, opts) returns a panel with .Show(info), .Update(info), .Hide(), .IsOpen(),
@@ -58,7 +58,6 @@ local FLICKER = {
 
 -- The small movements behind the text. They update less often than the screen, which also suits old film.
 local IDLE_STEP = 1 / 24
-local FIGURE_DRIFT = 0.008
 local DUST_JITTER = 2
 local LIGHT_WAVER = 0.12
 local PRISM_WAVER = 0.35
@@ -78,6 +77,13 @@ function DeathPanel.new(root: Frame, opts: any)
 	local footer = root.Footer
 	local focusBar = options.Focus
 	local backdrop = root.Backdrop
+
+	-- The design's figure in the backdrop is left out (owner, 2026-12-05). So are the legend's W / S "Choose" keys:
+	-- there's only one choice, and the mouse picks it.
+	backdrop.Figure:Destroy()
+	footer.Legend.ChipW:Destroy()
+	footer.Legend.ChipS:Destroy()
+	footer.Legend.WordChoose:Destroy()
 
 	local open = false
 	local armed = false
@@ -139,9 +145,6 @@ function DeathPanel.new(root: Frame, opts: any)
 	hintLegend.AnchorPoint = Vector2.new(0, 0)
 	hintLegend.Position = UDim2.fromScale(0, 0)
 	hintLegend.Size = UDim2.fromScale(1, 1)
-	hintLegend.ChipW:Destroy()
-	hintLegend.ChipS:Destroy()
-	hintLegend.WordChoose:Destroy()
 	hintLegend.WordConfirm.Text = "Options"
 	hintLegend.WordConfirm.Size = UDim2.fromScale(0.4, 0.86)
 	hintLegend.Parent = hint
@@ -210,17 +213,6 @@ function DeathPanel.new(root: Frame, opts: any)
 				footer.Help.TextTransparency = 0.55
 				Motion.Play(footer.Help, Motion.Settle, { TextTransparency = 0 })
 				sound("UIMove")
-			end
-		end
-	end
-
-	local function moveFocus(direction: number)
-		local index = peek(focus)
-		for _ = 1, #rows do
-			index = (index - 1 + direction) % #rows + 1
-			if usable(index) then
-				setFocus(index)
-				return
 			end
 		end
 	end
@@ -301,7 +293,6 @@ function DeathPanel.new(root: Frame, opts: any)
 	-----------------------------------------------------------------------------------------------
 	-- The drift behind the text
 	-----------------------------------------------------------------------------------------------
-	local figure = backdrop.Figure
 	local dust = backdrop.Dust
 	local lightRight = backdrop.LightRight
 	local lightLeft = backdrop.LightTopLeft
@@ -331,10 +322,6 @@ function DeathPanel.new(root: Frame, opts: any)
 				return
 			end
 			gap = 0
-			figure.Position = UDim2.fromScale(
-				math.noise(clock * 0.16, 3.7) * FIGURE_DRIFT,
-				math.noise(clock * 0.12, 9.1) * FIGURE_DRIFT
-			)
 			dust.Position = UDim2.fromOffset(
 				math.round(math.noise(clock * 7, 1.3) * DUST_JITTER),
 				math.round(math.noise(clock * 7, 7.7) * DUST_JITTER)
@@ -509,11 +496,7 @@ function DeathPanel.new(root: Frame, opts: any)
 			-- Eaten, so it can't reach anything underneath while the panel arrives.
 			return true
 		end
-		if code == Enum.KeyCode.W or code == Enum.KeyCode.Up or code == Enum.KeyCode.DPadUp then
-			moveFocus(-1)
-		elseif code == Enum.KeyCode.S or code == Enum.KeyCode.Down or code == Enum.KeyCode.DPadDown then
-			moveFocus(1)
-		elseif isConfirm then
+		if isConfirm then
 			choose(peek(focus))
 		else
 			return false
