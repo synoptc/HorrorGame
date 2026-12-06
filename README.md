@@ -64,24 +64,10 @@ rojo serve default.project.json
 
 **Tuning.** Every number a designer might change is in `GameSettings`, with a comment saying what it does and which way to turn it.
 
-## Third-party code and assets
+## Tools, assets and AI
 
-Packages, installed with Wally and not ours to review: Red, Guard, Fusion, GoodSignal, Cryptography, ProfileStore.
+The game's design is mine: the idea, the puzzle rooms, and what goes where. The monster model came from the Roblox Toolbox, and most of the corridor and room models I already had from an earlier project; putting them together into this game and its rooms was my idea. All of the sound design is new for this game. The saving code and the Rojo setup come from a starter template I wrote myself and reuse for new projects, and the open-source packages (Red, Fusion, ProfileStore and a few others) are installed with Wally. Everything else was made by me or with Claude Code, an AI tool that wrote much of the code while I directed it, played every change and decided what stayed.
 
-| Asset | Source | What we did with it |
-| --- | --- | --- |
-| The creature's model ("Scylla") | A rigged model from Sketchfab, via the Creator Store | Scaled up, and moved entirely by our own code |
-| Corridor, rooms, doors, props, start room | Made for this game by a hired builder | Placed and wired up by code |
-| Sound effects | Free Creator Store sounds (IDs in `Sounds.luau`) | Volumes and pitches set per use |
-| Control and mobile button icons | Drawn for this game with small Python scripts | |
+## License
 
-## How AI was used
-
-Most of the Luau was written with Claude Code (Anthropic), working inside Studio through Roblox's Studio MCP. The game design, every rule and every decision came from the game's owner. The owner played each change, rejected what didn't feel right and set the rules it had to follow, for example:
-
-- The original monster, a wall of darkness, was dropped for the creature.
-- The creature must never outrun a sprinting player.
-- The objective panel mustn't replay its animation when only its words change.
-- No `math.random`.
-
-The rooms are the owner's designs, built by the builder. AI wrote their code from those specs and tested each one by driving the game in Studio: pressing keys, moving the character and measuring timings. Its first versions often had bugs, which were found that way and fixed. The video goes into this in more detail.
+Copyright © 2026 karbon. All rights reserved. See `LICENSE`.
