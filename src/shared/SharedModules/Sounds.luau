@@ -10,6 +10,11 @@ local function sound(id: number, volume: number, loop: boolean?)
 end
 
 return {
+	-- Players (owner's picks, 2026-12-06)
+	Footstep = sound(79005288283137, 0.38), -- One step. client/Run/Footsteps plays it for every player, on every step.
+	-- The world (owner's pick, 2026-12-06): from the start room on, looped and quiet, through everything.
+	Ambience = sound(134959834418523, 0.22, true),
+
 	-- The creature
 	Breathing = sound(9120494643, 0.7, true),
 	Heartbeat = sound(9043365842, 0.8, true),
@@ -31,7 +36,8 @@ return {
 	Crack = sound(9116887564, 1),
 	Hiss = sound(9114244841, 0.5),
 	DoorBurst = sound(9114204396, 1),
-	DoorSlam = sound(9113431334, 0.8),
+	DoorSlam = sound(3908308607, 0.8), -- Owner's pick, 2026-12-06 (was 9113431334, the same as Bang).
+	DoorBang = sound(17671161311, 1), -- The creature hitting a door. Owner's pick, 2026-12-06. Played with variations.
 
 	-- Caught
 	Scream = sound(9043345732, 0.7),

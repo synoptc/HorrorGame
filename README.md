@@ -29,7 +29,7 @@ rojo serve default.project.json
 | `src/client` | `StarterPlayerScripts.Client` | `ClientStartup.client.luau` starts everything, then tells the server it's ready. |
 | `src/client/Run/` | | First-person camera and body, the flashlight, doors and lights, the creature as each player sees it. `RoomEffects/` has one module per room. |
 | `src/client/UI/` | | `UIController` puts the UI on screen. `Panels/` holds one module per piece of UI, and `Foundation/` holds the shared motion, fading and screen-edge helpers. |
-| `src/first` | `ReplicatedFirst.Loading` | The loading screen and the preloader behind it. |
+| `src/first` | `ReplicatedFirst.Loading` | The loading screen and the preloader behind it: the UI, every sound, and the world's meshes and textures, in batches. |
 | `src/shared` | `ReplicatedStorage.Shared` | `GameSettings` (every tuning number), `Sounds`, `UITheme`, `QuickFunctions`, and `Events/`, one file per network event. |
 
 ## How it fits together
@@ -38,7 +38,7 @@ rojo serve default.project.json
 
 **Puzzle rooms.** The framework places a room, fits its doors and hands its module a `room` object with helpers: prompts, timers, the shared clock, randomness, progress and solving. A room module only describes what makes that room different. Its state lives in locals inside `Setup`, so when the room is cleared away, everything goes with it. Each room has a matching client module in `client/Run/RoomEffects/`. Rooms that judge reaction time (Whack Panel, Stop the Light) allow for the player's ping (`room:Lag`), so a laggy player isn't punished for a hit that was on time on their screen.
 
-**The rooms.** Six of them, dealt from a bag so each comes up once before any repeats. Each time a room comes up, it rolls new numbers:
+**The rooms.** Seven of them, dealt from a bag so each comes up once before any repeats. Each time a room comes up, it rolls new numbers:
 
 1. **Spring Levers.** Six levers that spring back up on their own timers. Get them all down at once.
 2. **Stop the Light.** A light races round a ring of lamps. Stop it on the green one, again and again as it speeds up.
@@ -46,6 +46,7 @@ rojo serve default.project.json
 4. **Crumble Path.** A safe path across a pit lights up for a moment. Remember it and cross, while every tile heaves up and down on its own, sometimes out of reach.
 5. **Whack Panel.** Nine buttons. Hit the lit one before it goes dark.
 6. **Color Call.** Four coloured pads swap colours round the room, faster, then slower, then stop. A lamp calls one of the colours, and everyone has 2.5 seconds to get onto the pad that has it now, five rounds in a row. The server sends each spin once as a schedule on the shared clock, so every screen spins in step.
+7. **Shell Game.** Three crates on a table and a key under one. Watch it through the shuffle, as crates slide under and fly over each other, then pick the right crate. Three rounds in a row, each shuffle longer and faster; a wrong pick starts it over. The key goes in your toolbar, and you unlock the exit door with it. Crates that pass each other always travel at different heights, so they never meet, and the server sends each shuffle once, as a schedule on the shared clock.
 
 **Lights out.** Any room after the first can come up pitch dark (30%), and so can any whole stretch of corridor after the first (25%). Nothing announces it. A room keeps its lighting in its `Art` and the puzzle's own lights in its `Logic`, so `Blackout` switches off only `Art`: the puzzle still lights itself, and your flashlight shows the rest.
 
@@ -58,6 +59,8 @@ rojo serve default.project.json
 **UI.** The layouts were designed in Studio (`StarterGui.RunHUD`), and code clones them and brings them to life. The toolbar, settings menu and caught screen use [Fusion](https://elttob.uk/Fusion/) for their state. The UI keeps clear of a phone's notch and Roblox's top bar, has bigger touch targets on phones, and shows key icons for keyboard, Xbox or PlayStation, whichever was used last.
 
 **Randomness.** Everything random goes through `QuickFunctions`, which uses the Cryptography package's secure generator. Nothing calls `math.random` or `Random.new`.
+
+**Sound.** Every player's footsteps play on every screen from two sounds per character, made once and replayed each time their walk animation puts a foot down, quicker and higher when running. A quiet ambience loop runs from the start room on, through everything; doors slam, and the creature's bangs on a door vary every time. All of it is client-side, with every ID in `Sounds` and the mix in `GameSettings.Sound`.
 
 **Tuning.** Every number a designer might change is in `GameSettings`, with a comment saying what it does and which way to turn it.
 

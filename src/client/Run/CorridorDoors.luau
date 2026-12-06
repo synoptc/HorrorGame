@@ -6,6 +6,9 @@
 	creature (the door's FallTo), tipping over its bottom edge faster and faster, and bounces as it hits the floor. A puzzle room's doors move
 	the same way, by each moving model's OpenOffset attribute instead (see moveDoor). Each new BangAt from the creature
 	plays a bang and shakes the panel.
+	A door that shuts slams (Sounds.DoorSlam), never at quite the same pitch. The creature's bangs are the owner's bang
+	(Sounds.DoorBang), different every time: its pitch and weight change, now and then it's the old metal bang
+	instead, and sometimes the door's metal groans under it too (GameSettings.Sound.DoorBang).
 	The lamps over a room door (parts with a Signal attribute, Go or Stop) show red while it's shut and green while it's
 	open. On the room side of an exit (lamps whose GateLights model says Facing = Room), they show the room's progress
 	instead, from the door's Progress attribute: all red at first, turning green from the left as the room is solved.
@@ -36,6 +39,25 @@ local FALL_BOUNCE, BOUNCE_TIME = math.rad(7), 0.22 -- and how far it bounces bac
 local BANG_SHAKE, BANG_TIME = 0.35, 0.16 -- A bang pushes the panel this far, in studs, for this long.
 
 local CorridorDoors = {}
+
+local SOUND = GameSettings.Sound
+
+local function between(range: NumberRange): number
+	return range.Min + (range.Max - range.Min) * QuickFunctions.RandomFloat()
+end
+
+-- The creature hitting a door: never quite the same bang twice (owner, 2026-12-06: "use a variation of a few sounds").
+local function playBang(spot: Instance?)
+	local BANG = SOUND.DoorBang
+	if QuickFunctions.RandomFloat() < BANG.OldChance then
+		Common.PlayAt("Bang", spot, between(BANG.OldPitch), BANG.OldVolume)
+	else
+		Common.PlayAt("DoorBang", spot, between(BANG.Pitch), between(BANG.Volume))
+	end
+	if QuickFunctions.RandomFloat() < BANG.GroanChance then
+		Common.PlayAt("BendingMetal", spot, between(BANG.GroanPitch), BANG.GroanVolume)
+	end
+end
 
 type Lamp = { Part: BasePart, Signal: string, Facing: string, Light: Light? }
 
@@ -251,7 +273,7 @@ local function watch(door: Instance)
 		if state == "Open" then
 			Common.PlayAt("DoorGrind", soundSpot)
 		elseif state == "Shut" then
-			Common.PlayAt("DoorSlam", soundSpot)
+			Common.PlayAt("DoorSlam", soundSpot, between(SOUND.DoorSlamPitch))
 		elseif state == "Broken" then
 			Common.PlayAt("DoorBurst", soundSpot)
 			Common.PlayAt("BendingMetal", soundSpot)
@@ -261,7 +283,7 @@ local function watch(door: Instance)
 	local jolt = 1
 	door:GetAttributeChangedSignal("BangAt"):Connect(function()
 		local soundSpot = door.PrimaryPart or door:FindFirstChildWhichIsA("BasePart", true)
-		Common.PlayAt("Bang", soundSpot, 0.85 + 0.3 * QuickFunctions.RandomFloat())
+		playBang(soundSpot)
 		local closed = closedAt[door]
 		local frame = door.PrimaryPart
 		local state = door:GetAttribute("State")

@@ -8,8 +8,9 @@
 	it widens again when an item comes.
 	Public: Toolbar.new(root, opts) returns a toolbar with .SetItem(slot, item), .SetShown(on), .Wake(), .Press(slot),
 	.OnInput(input) returns true if it used the key, .Destroy().
-	An item is { Name = string, On = boolean, Lit = boolean? } or nil for an empty slot. On selects the slot. Lit shows
-	the flashlight icon's rays, and follows On if it's left out.
+	An item is { Name = string, On = boolean, Lit = boolean?, Icon = string? } or nil for an empty slot. On selects the
+	slot. Lit shows the flashlight icon's rays, and follows On if it's left out. Icon picks the drawing in slots 2 and 3:
+	"Key", or a plain box for anything else.
 	opts: Touch (boolean), OnPress(slot, item), Sound(name)
 ]=]
 
@@ -43,19 +44,43 @@ local KEYS = {
 	[Enum.KeyCode.ButtonY] = 1,
 }
 
--- A plain box, for anything without its own icon yet. Slot 1's flashlight is drawn in the design.
-local function addBoxIcon(frame: Instance)
+-- One line of an icon, from points in the icon's own space (0 to 1 each way). Its IconName says which icon it's part
+-- of, so a slot can draw any of them.
+local function addIconPath(frame: Instance, icon: string, points: { Vector2 }, closed: boolean)
 	local path = Instance.new("Path2D")
 	path.Thickness = 2
-	path.Closed = true
+	path.Closed = closed
 	path.Color3 = Theme.White
-	path:SetControlPoints({
-		Path2DControlPoint.new(UDim2.fromScale(0.22, 0.32)),
-		Path2DControlPoint.new(UDim2.fromScale(0.78, 0.32)),
-		Path2DControlPoint.new(UDim2.fromScale(0.78, 0.86)),
-		Path2DControlPoint.new(UDim2.fromScale(0.22, 0.86)),
-	})
+	local controls = {}
+	for _, point in points do
+		table.insert(controls, Path2DControlPoint.new(UDim2.fromScale(point.X, point.Y)))
+	end
+	path:SetControlPoints(controls)
+	path:SetAttribute("IconName", icon)
 	path.Parent = frame
+end
+
+-- A plain box, for anything without its own icon yet. Slot 1's flashlight is drawn in the design.
+local function addBoxIcon(frame: Instance)
+	addIconPath(frame, "Box", {
+		Vector2.new(0.22, 0.32),
+		Vector2.new(0.78, 0.32),
+		Vector2.new(0.78, 0.86),
+		Vector2.new(0.22, 0.86),
+	}, true)
+end
+
+-- A key: a round bow on the left, the shaft, and two teeth hanging down near its end.
+local function addKeyIcon(frame: Instance)
+	local ring = {}
+	for step = 0, 11 do
+		local angle = step / 12 * 2 * math.pi
+		table.insert(ring, Vector2.new(0.33 + 0.13 * math.cos(angle), 0.58 + 0.13 * math.sin(angle)))
+	end
+	addIconPath(frame, "Key", ring, true)
+	addIconPath(frame, "Key", { Vector2.new(0.46, 0.58), Vector2.new(0.82, 0.58) }, false)
+	addIconPath(frame, "Key", { Vector2.new(0.7, 0.58), Vector2.new(0.7, 0.72) }, false)
+	addIconPath(frame, "Key", { Vector2.new(0.79, 0.58), Vector2.new(0.79, 0.69) }, false)
 end
 
 -- The flashlight's rays are the short strokes at the top of its icon. They only show while it's lit.
@@ -111,6 +136,7 @@ function Toolbar.new(root: Frame, opts: any)
 		local icon = first.Icon:Clone()
 		icon:ClearAllChildren()
 		addBoxIcon(icon)
+		addKeyIcon(icon)
 		icon.Parent = frame
 	end
 
@@ -212,10 +238,15 @@ function Toolbar.new(root: Frame, opts: any)
 		for _, path in frame.Icon:GetChildren() do
 			if path:IsA("Path2D") then
 				local ray = isRay(path)
+				local iconName = path:GetAttribute("IconName")
 				scope:Hydrate(path)({
 					Color3 = iconColor,
 					Visible = scope:Computed(function(use)
 						if not use(hasItem) or use(opacity) < 0.05 then
+							return false
+						end
+						-- Slots 2 and 3 hold every icon; only the item's own shows.
+						if iconName and iconName ~= (use(item).Icon or "Box") then
 							return false
 						end
 						return if ray then use(isLit) else true

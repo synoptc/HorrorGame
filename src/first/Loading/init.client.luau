@@ -1,7 +1,9 @@
 --[=[
 	Loading
 	Job: The first thing a player sees. Puts up our loading screen in place of Roblox's, preloads the UI they're about to
-	see, then lifts once they can see something. It's laid out like the waiting screen, so going from one to the other
+	see, every game sound, and the world's meshes, textures and animations (the start room, the corridor, the rooms and
+	the creature), then lifts once they can see something (owner, 2026-12-06: "add loading screen when u join the
+	game so it preloads assets and sounds"). It's laid out like the waiting screen, so going from one to the other
 	only changes the words.
 	It can never hold anyone for long. Every wait has a ceiling in GameSettings.Loading: the game loading, the core UI
 	(CoreTimeout), and the whole screen (MaxScreenTime). Past one, it carries on with whatever's ready.
@@ -220,6 +222,21 @@ local function queueEverything(loader: any)
 	for _, device in now do
 		loader:Add("Core", icons[device])
 	end
+	-- Every game sound, so none plays late the first time: footsteps, doors, the creature, the background loop.
+	for name, sound in sounds do
+		if type(name) == "string" and string.sub(name, 1, 2) ~= "UI" and type(sound) == "table" and sound.Id then
+			loader:Add("Core", sound.Id, "Sound")
+		end
+	end
+	-- The world's meshes, textures and animations: what's already in Workspace (the start room, the corridor and its
+	-- first rooms), the builder's originals of every room, which share theirs with the rooms dealt out later, and Misc,
+	-- which holds a copy of the creature's.
+	for _, name in settings.CoreWorld or {} do
+		local place = workspace:FindFirstChild(name) or workspace:WaitForChild(name, 3)
+		if place then
+			loader:Add("Core", place)
+		end
+	end
 
 	-- Soon: what they'll likely open or hear in the first minute.
 	for _, name in settings.Soon or {} do
@@ -269,7 +286,7 @@ end
 local loadedAt = os.clock()
 
 -- 2. The UI they'll see first, then the rest in the background.
-local loader = Preload.new({ AssetTimeout = settings.AssetTimeout or 6 })
+local loader = Preload.new({ AssetTimeout = settings.AssetTimeout or 6, BatchSize = settings.BatchSize or 1 })
 pcall(queueEverything, loader)
 loader:Start(settings.Workers or 4)
 showProgress(0)

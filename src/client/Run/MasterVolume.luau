@@ -1,7 +1,7 @@
 --[=[
 	MasterVolume
 	Job: The one volume control for every sound, which the settings menu uses.
-	Public: MasterVolume.Set(scale)
+	Public: MasterVolume.Set(scale), MasterVolume.Join(sound)
 ]=]
 
 local SoundService = game:GetService("SoundService")
@@ -33,6 +33,14 @@ function MasterVolume.Set(scale: number)
 		workspace.DescendantAdded:Connect(joinMaster)
 	end
 	(master :: SoundGroup).Volume = scale
+end
+
+-- A sound that's made outside the world later on, like the background loop in SoundService, joins here. Sounds in the
+-- world join by themselves, and any sound that's already there when the group's first made joins then.
+function MasterVolume.Join(sound: Sound)
+	if master then
+		joinMaster(sound)
+	end
 end
 
 return MasterVolume

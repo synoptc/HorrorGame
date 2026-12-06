@@ -322,6 +322,71 @@ GameSettings.PuzzleRooms = {
 		RoundOn = Color3.fromRGB(255, 244, 220), -- Warm white, not green, which is a pad colour.
 		FlashTime = 0.45, -- Seconds a won pad flashes, and a lost round's small lamps blink before going dark.
 	},
+
+	-- Shell Game: three crates on a table, the key under one. Watch it through the shuffle, pick the right crate,
+	-- Rounds times in a row, then take the key to the exit door's keyhole.
+	ShellGame = {
+		WatchObjective = "Watch the crate with the key",
+		PickObjective = "Pick the crate with the key",
+		UnlockObjective = "Unlock the exit door with the key",
+		TakeObjective = "Take the key and unlock the exit door",
+		-- A clean run takes about 26 s (three reveals and shuffles, the picks, the walk to the door); a wrong pick
+		-- starts it over. 60 leaves room for a miss or two, and still about 36 s once the break-in has shortened.
+		BreakIn = 60,
+		Rounds = 3, -- Right picks in a row for the key (owner, 2026-12-06: "shuffle, pick, shuffle, pick, shuffle, pick").
+		-- Each round's shuffle: how many moves, the seconds the first and last moves take (each a little quicker than the
+		-- one before, so it speeds up towards the end), and how often each kind of move comes up. Adjacent: two crates
+		-- next to each other swap. Outer: the end two swap over the middle one. Rotate: all three move at once. Hop: one
+		-- hops and turns on the spot, a decoy. Harder every round (owner: "harder and harder each time"), but the owner
+		-- found the first numbers "WAY too hard" (2026-12-06; they were 5-6, 8-9 and 11-13 moves, down to 0.29 s each,
+		-- with hops), so these are about half as many moves and nearly twice as slow.
+		RoundSettings = {
+			{ Moves = NumberRange.new(3, 4), StartTime = 0.95, EndTime = 0.85, Weights = { Adjacent = 1 } },
+			{
+				Moves = NumberRange.new(4, 5),
+				StartTime = 0.85,
+				EndTime = 0.72,
+				Weights = { Adjacent = 0.7, Outer = 0.3 },
+			},
+			{
+				Moves = NumberRange.new(5, 6),
+				StartTime = 0.78,
+				EndTime = 0.62,
+				Weights = { Adjacent = 0.55, Outer = 0.25, Rotate = 0.2 },
+			},
+		},
+		KeyMoveShare = 0.4, -- The key's crate moves in at least this share of a shuffle's moves.
+		-- A crate going over another is lifted the crates' height plus this, in studs, so it always clears the one under.
+		LaneGap = 0.5,
+		-- Seconds after someone gets into the room (RoomArriveDistance past the door) before the crates first lift.
+		StartDelay = 0.8,
+		LiftTime = 0.3, -- Seconds for a crate to lift, to show what's under it...
+		DropTime = 0.25, -- ...and to drop back.
+		ShowTime = 1.6, -- Seconds the key shows before the crates drop over it. Was 1.3.
+		-- While its crate is up, the key floats in the gap under it (owner, 2026-12-06: "floating between the table and
+		-- the lifted box", not lying on the table): its middle this share of the way up the gap, turning this many
+		-- radians a second, bobbing this many studs up and down.
+		KeyFloat = 0.5,
+		KeySpin = 1.8,
+		KeyBob = 0.12,
+		KeyScale = 1.5, -- And it's shown this much bigger while it floats, so it's plain to see from anywhere at the table.
+		SlideTime = 0.5, -- Seconds the key takes to slide to another crate, after a wrong pick.
+		Pause = 0.35, -- Seconds between the crates landing and the shuffle starting.
+		SettleTime = 0.1, -- Seconds after a shuffle before the crates can be picked.
+		RightShow = 1, -- Seconds a right pick shows the key before the next round.
+		WrongKeyDelay = 0.45, -- After a wrong pick, the crate with the key lifts this many seconds later,
+		WrongShow = 1.8, -- and this many seconds after the pick the key moves and it all starts again.
+		TakeDelay = 0.2, -- After the last right pick, seconds before the key flies to whoever picked it,
+		TakeTime = 0.6, -- and how long it takes to reach them.
+		CrateReach = 8.5, -- How close you need to be to a crate to lift it, in studs (crates are 11 apart).
+		ReachSlack = 4, -- The server allows this much further, for a player who moved while the press was on its way.
+		KeyholeOut = 0.35, -- The keyhole's prompt sits this far out from the door, in studs.
+		KeyholeReach = 7,
+		UnlockHold = 0.5, -- Seconds to hold the key to turn it.
+		UnlockTime = 1.1, -- Seconds from turning the key to the doors opening, while the key goes in and turns.
+		KeyholeLocked = Color3.fromRGB(167, 138, 81), -- The keyhole's neon ring: the builder's gold...
+		KeyholeOpen = Color3.fromRGB(110, 255, 130), -- ...and once unlocked.
+	},
 }
 
 -- Switches for parts of the UI. Off takes a part out of the game.
@@ -345,16 +410,21 @@ GameSettings.Loading = {
 	-- templates from ReplicatedStorage.UITemplates. Everything else in the UI loads afterwards, quietly.
 	Core = { "Toolbar", "Objective", "Cursor", "MobileControls", "MouseHint", "SettingsButton", "WaitingForPlayers" },
 	CoreTemplates = { "ProximityPrompt" },
+	-- Every game sound waits too, and so does everything in these, by name in Workspace: their meshes, textures and
+	-- animations (owner, 2026-12-06: "preloads assets and sounds"). HelloChat holds the builder's originals of every
+	-- room, which share theirs with the rooms dealt out later; Misc holds a copy of the creature's.
+	CoreWorld = { "StartRoom", "LiveCorridor", "HelloChat", "Misc" },
 	-- Next, what they'll likely open in the first minute, with the UI's sounds and the key icons for any other device
 	-- they have. Then the rest of RunHUD, every template and every key icon.
 	Soon = { "SettingsMenu", "DeathPanel" },
-	Workers = 4, -- How many pictures load at once while the screen is up.
+	Workers = 4, -- How many batches load at once while the screen is up,
+	BatchSize = 20, -- and how many things are in each. Roblox fetches a batch side by side, so 30 take about as long as 1.
 	BackgroundWorkers = 2, -- And afterwards, so it never competes with the game.
 	AssetTimeout = 6, -- Stop waiting for any one picture after this many seconds. Roblox keeps fetching it anyway.
-	CoreTimeout = 12, -- The screen lifts after this long preloading, whatever's left.
-	MaxScreenTime = 25, -- And never stays longer than this once the game has loaded, whatever it's waiting for.
+	CoreTimeout = 20, -- The screen lifts after this long preloading, whatever's left. Was 12, before the world waited.
+	MaxScreenTime = 30, -- And never stays longer than this once the game has loaded, whatever it's waiting for.
 	LoadedTimeout = 30, -- If Roblox hasn't finished loading the game after this long, carry on regardless.
-	MinScreenTime = 0.6, -- Never shorter than this, so it doesn't flicker.
+	MinScreenTime = 1.2, -- Never shorter than this, so it doesn't flicker, even with everything already loaded.
 	SlowAfter = 8, -- After this long the help line says it can take a moment.
 	SlowText = "Still loading. This can take a moment",
 }
@@ -505,6 +575,64 @@ GameSettings.Player = {
 	SprintNeedsForward = true, -- You can't sprint backwards, so you can't run and watch the creature.
 	SprintMinForward = 0.4, -- How "forwards" the move direction has to be.
 	JumpHeight = 3.6, -- Half of Roblox's 7.2. Boot copies it onto StarterPlayer, so every spawn and respawn gets it.
+}
+
+-- How the game sounds, beyond each sound's own volume in SharedModules/Sounds. Pitch is a playback speed: 1 as recorded,
+-- higher is faster and higher. Distances are in studs, times in seconds. A NumberRange is picked from afresh each time.
+GameSettings.Sound = {
+	-- Every player's footsteps, on every screen (client/Run/Footsteps), on every step their walk animation takes.
+	Footsteps = {
+		MinSpeed = 2, -- Slower than this, in studs a second, makes no steps.
+		-- The animations the steps follow (Roblox's R15 walk and run), and where in each one's cycle a foot comes down,
+		-- from 0 to 1: measured from the feet in Studio (2026-12-06), left at 0.31 and right at 0.77, the same at every
+		-- speed. That's about 4 steps a second walking and 5 sprinting (owner: they were "every like 3-4 steps").
+		Animations = { "RunAnim", "WalkAnim" },
+		Footfalls = { 0.31, 0.77 },
+		MinWeight = 0.3, -- An animation showing less than this much doesn't count.
+		-- Without those animations: steps per stud walked, about what the walk animation does, and how far into a step
+		-- it starts, so the first step comes quickly.
+		StepsPerStud = 0.24,
+		FirstStep = 0.6,
+		WalkPitch = 1.05, -- Each step a little quick, so they don't run into each other.
+		SprintPitch = 1.3, -- At a full sprint each step plays this much faster and higher (owner: "speed up for running"),
+		SprintVolume = 1.3, -- and this much louder.
+		CrouchPitch = 0.92, -- At crouching speed, lower,
+		CrouchVolume = 0.45, -- and much quieter: sneaking.
+		PitchJitter = 0.05, -- Each step up to this share higher or lower than the last, so it never sounds like a loop.
+		RollOffMin = 6, -- Full volume this close,
+		RollOffMax = 70, -- and gone this far away.
+		-- Landing from a jump or fall: both feet at once, from MinFall (studs a second down) to full weight at MaxFall.
+		Land = { MinFall = 20, MaxFall = 70, Pitch = 0.72, MinVolume = 0.8, MaxVolume = 1.8 },
+	},
+	AmbienceFadeIn = 3, -- The background loop (Sounds.Ambience) fades in over this long, then never stops.
+	-- The echo on every sound, a Roblox reverb preset name ("NoReverb" turns it off). Hallway is a short metal echo.
+	Reverb = "Hallway",
+	DoorSlamPitch = NumberRange.new(0.94, 1.06), -- A door shutting, never quite the same.
+	-- The creature hitting a door (owner: "use a variation of a few sounds"): the owner's bang at a random pitch and
+	-- weight; OldChance of the time the old metal bang instead; and GroanChance of the time the door groans as well.
+	DoorBang = {
+		Pitch = NumberRange.new(0.85, 1.12),
+		Volume = NumberRange.new(0.8, 1.1),
+		OldChance = 0.25,
+		OldPitch = NumberRange.new(0.85, 1.15),
+		OldVolume = 0.8,
+		GroanChance = 0.3,
+		GroanPitch = NumberRange.new(0.8, 1.05),
+		GroanVolume = 0.35,
+	},
+	-- Every so often a noise comes from somewhere in the walls, a random way off: metal groaning, a pipe hissing, a
+	-- far-off clank. Low and slow, so it's never mistaken for the creature.
+	DistantNoises = {
+		On = true,
+		Every = NumberRange.new(20, 40),
+		Distance = NumberRange.new(35, 70),
+		Rise = NumberRange.new(-0.2, 0.4), -- How far up or down it can be, as a share of the distance.
+		Choices = {
+			{ Sound = "BendingMetal", Pitch = NumberRange.new(0.5, 0.7), Volume = 0.4 },
+			{ Sound = "Hiss", Pitch = NumberRange.new(0.5, 0.7), Volume = 0.25 },
+			{ Sound = "Bang", Pitch = NumberRange.new(0.45, 0.6), Volume = 0.3 },
+		},
+	},
 }
 
 -- The flashlight you hold. Where it sits is in studs and degrees from the camera. Position: X is right, Y is up, Z is

@@ -1,12 +1,14 @@
 --[=[
 	Objective
-	Job: The small panel at the top left that says what to do right now, in one or two short lines. The server writes them
+	Job: The small panel on the left that says what to do right now, in one or two short lines. The server writes them
 	to the player's Objective attribute, one line each, with nothing meaning there's no objective. Q, the d-pad's left, a
 	tap or a click collapses it to the left and brings it back. A new objective while it's collapsed lights up the tab.
 	It only animates when it appears, goes, or a line comes or goes. When only the words change (a count going up, a new
 	room's objective), they're swapped in place, with no fade and nothing moving.
-	Its place comes from the screen's edges, so it's always under Roblox's top bar and clear of a phone's notch. On a
-	computer it sits a little lower and further left.
+	On a phone or tablet it sits at the top left, its place coming from the screen's edges, so it's always under Roblox's
+	top bar and clear of a notch. On a computer or a console it sits halfway down the left side (owner, 2026-12-06:
+	"move game objectives to the middle of the screen, still left side"), nearer the edge, where it's easier to glance
+	at mid-run.
 	Public: Objective.Start(gui)
 ]=]
 
@@ -28,9 +30,8 @@ local Objective = {}
 
 local OUT_OF_SIGHT = UDim2.fromScale(-1.02, 0)
 local KEY_FOR_DEVICE = { Keyboard = "Q", Xbox = "DPadLeft", PlayStation = "DPadLeft" }
--- On a computer: pixels from the screen's left, and extra pixels below the usual top edge.
+-- On a computer or console: pixels from the screen's left. It's halfway down.
 local DESKTOP_LEFT = 40
-local DESKTOP_BELOW = 14
 
 function Objective.Start(gui: ScreenGui)
 	local root = gui:FindFirstChild("Objective") :: any
@@ -43,10 +44,12 @@ function Objective.Start(gui: ScreenGui)
 
 	Screen.Watch(function(edges)
 		if Screen.Touch() then
+			root.AnchorPoint = Vector2.zero
 			root.Position = UDim2.fromOffset(edges.Left, edges.Top)
 		else
-			-- On a computer there's no notch, so it sits nearer the left, and a little further below the top bar.
-			root.Position = UDim2.fromOffset(DESKTOP_LEFT, edges.Top + DESKTOP_BELOW)
+			-- On a computer or console there's no notch, so it sits nearer the left, its middle halfway down.
+			root.AnchorPoint = Vector2.new(0, 0.5)
+			root.Position = UDim2.new(0, DESKTOP_LEFT, 0.5, 0)
 		end
 	end)
 

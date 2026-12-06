@@ -1,7 +1,7 @@
 --[=[
 	ClientStartup
-	Job: The one client script. Starts first person, the flashlight, the corridor and rooms' effects, the creature and the
-	UI, so every listener is set. Then it tells the server this client is ready (ClientReady), because Red drops events
+	Job: The one client script. Starts first person, the flashlight, footsteps and the background sound, the corridor and
+	rooms' effects, the creature and the UI, so every listener is set. Then it tells the server this client is ready (ClientReady), because Red drops events
 	that arrive before a listener exists.
 ]=]
 
@@ -37,6 +37,8 @@ StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
 
 require(Run:WaitForChild("FirstPerson")).Init()
 require(Run:WaitForChild("Flashlight")).Init(not GameSettings.UI.Toolbar)
+require(Run:WaitForChild("Footsteps")).Init()
+require(Run:WaitForChild("Ambience")).Init()
 require(Run:WaitForChild("CorridorDoors")).Init()
 require(Run:WaitForChild("CorridorLights")).Init()
 require(Run:WaitForChild("PuzzleRoomEffects")).Init()

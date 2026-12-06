@@ -1,7 +1,8 @@
 --[=[
 	UIController
 	Job: Puts the UI on screen and connects its parts. It draws a live copy of RunHUD, the design in StarterGui, with only
-	the parts it uses that are switched on (GameSettings.UI): the toolbar with the flashlight in it (FlashlightSlot), the
+	the parts it uses that are switched on (GameSettings.UI): the toolbar with the flashlight in it (FlashlightSlot) and
+	whatever a puzzle room has given you (RoomItemSlot), the
 	objective, the cursor, a phone's sprint and crouch buttons, settings (MouseUnlock), the screen for joining late
 	(JoinWait) and being caught (Caught). The live copy is the client's own, so it stays up through respawns, and for
 	someone caught, who has no character.
@@ -65,6 +66,8 @@ function UIController.Start(playerGui: PlayerGui)
 		})
 		toolbar.SetShown(true)
 		FlashlightSlot.Connect(toolbar)
+		-- What a puzzle room gives you, like Shell Game's key, goes in the second slot.
+		require(script.Parent:WaitForChild("RoomItemSlot")).Connect(toolbar)
 	end
 
 	local menuOpen, waiting, caught = false, false, false
